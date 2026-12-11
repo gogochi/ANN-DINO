@@ -45,6 +45,7 @@ npm install
 npm test                # 單元測試（node --test）
 npm run test:coverage   # 單元測試 + 覆蓋率門檻 80%
 npm run test:e2e        # Playwright 端對端測試
+npm run build:exercise  # 產生課堂練習版：dist/T-Rex-課堂版.zip 和答案 dist/T-Rex-課堂版-答案.md（需要 zip 指令）
 ```
 
 E2E 預設使用系統安裝的 Google Chrome。要改用 Playwright 內建的 Chromium：
@@ -67,6 +68,9 @@ PLAYWRIGHT_CHANNEL= npm run test:e2e
 | `js/ai/model-store.js` | 存檔、讀檔、匯入檢查 |
 | `js/ai/score-stats.js` / `score-chart.js` / `chart-view.js` | 成績統計與圖表 |
 | `js/ai/panel.js` | 訓練台介面 |
+| `js/synaptic.js` | 神經網路函式庫（已刪除用不到的 LSTM、Liquid、Hopfield）。遊戲用 `setOptimize(false)` 跑這裡的 `Neuron` 程式碼，改了就會生效 |
+| `tools/exercise/blanks.js` | 課堂練習要挖空哪幾行、提示、填錯會怎樣（要改題目就改這裡） |
+| `tools/build-exercise.js` | 產生練習版壓縮檔和答案 |
 
 ## How to Contribute
 Feel free to ping and say `Hi ! :D`

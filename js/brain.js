@@ -69,8 +69,22 @@ function startGame(runner)
         onAction: runAction
     }, AI.scoreStats.MAX_RECENT_RUNS);
 
+    /**
+     * Makes the network run synaptic's plain Neuron code (Neuron.prototype.
+     * activate / propagate) instead of the code synaptic compiles on first
+     * use, so changes made to js/synaptic.js, as in the class exercises,
+     * take effect. The network is small, so the speed difference does not matter.
+     * @template T
+     * @param {T} network freshly created, not shared yet
+     * @returns {T}
+     */
+    function usePlainMath(network) {
+        network.setOptimize(false);
+        return network;
+    }
+
     function createNetwork() {
-        return new Perceptron(LAYER_SIZES[0], LAYER_SIZES[1], LAYER_SIZES[2], LAYER_SIZES[3]);
+        return usePlainMath(new Perceptron(LAYER_SIZES[0], LAYER_SIZES[1], LAYER_SIZES[2], LAYER_SIZES[3]));
     }
 
     function encode(params) {
@@ -276,7 +290,7 @@ function startGame(runner)
         // autosave never stores a half-trained network.
         var baseNetwork = state.network;
         var isFresh = state.encoding !== AI.features.SCALED_ENCODING;
-        var network = isFresh ? createNetwork() : baseNetwork.clone();
+        var network = isFresh ? createNetwork() : usePlainMath(baseNetwork.clone());
         var samples = state.recorder.samples;
         var set = AI.trainer.buildTrainingSet(samples, {
             encode: AI.features.encoderFor(AI.features.SCALED_ENCODING),
@@ -447,7 +461,7 @@ function startGame(runner)
         }
         var network;
         try {
-            network = Network.fromJSON(parsed.model.network);
+            network = usePlainMath(Network.fromJSON(parsed.model.network));
         } catch (err) {
             console.error('[T-Rex AI] model rebuild failed:', err);
             panel.showMessage('無法載入模型：網路資料無法重建', 'error');
