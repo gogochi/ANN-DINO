@@ -191,6 +191,7 @@
         setChecked(rootEl, 'mode', view.mode);
         setChecked(rootEl, 'speed', view.timeScale);
         refs.learning.checked = view.isLearning;
+        refs.learningNote.hidden = !view.isLearning;
         refs.autoSave.checked = view.autoSave;
         refs.savedAt.textContent = view.savedAtText;
         refs.modelKind.textContent = NETWORK_KINDS[view.encoding] || view.encoding;

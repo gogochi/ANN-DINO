@@ -9,6 +9,8 @@ test('starts at step 1, demonstrating, with an empty scoreboard', async ({ page 
   await expect(page.locator('.rec-badge')).toBeVisible();
   await expect(page.locator('#ai-panel')).toHaveAttribute('data-next-step', '1');
   await expect(page.locator('[data-ref=trainReadiness]')).toHaveText('至少要示範 10 次跳躍，目前 0 次');
+  await expect(page.locator('[data-ref=learning]')).not.toBeChecked();
+  await expect(page.locator('[data-ref=learningNote]')).toBeHidden();
   await expect(page.locator('[data-ref=best]')).toHaveText('0');
   await expect(page.locator('[data-ref=runs]')).toHaveText('0');
   await expect(page.locator('.chart-empty')).toHaveText('還沒有成績，開始玩就會出現');
@@ -90,4 +92,38 @@ test('choosing to demonstrate switches back to normal speed', async ({ page }) =
 
   await expect(page.locator('input[name=speed][value="1"]')).toBeChecked();
   expect(await page.evaluate(() => Runner.instance_.timeScale)).toBe(1);
+});
+
+/**
+ * Saves the model and returns its weights and biases as text, to see whether
+ * learning changed them. Left out: activations, which change on every step,
+ * and input-layer biases, which synaptic zeroes on first use and never reads.
+ */
+async function savedWeights(page) {
+  await page.click('button[data-action=save]');
+  return page.evaluate(() => {
+    const { network } = JSON.parse(localStorage.getItem('trex-ai-model'));
+    return JSON.stringify({
+      weights: network.connections.map((c) => c.weight),
+      biases: network.neurons.filter((n) => n.layer !== 'input').map((n) => n.bias),
+    });
+  });
+}
+
+test('the AI keeps its network fixed unless learning while playing is switched on', async ({ page }) => {
+  await openGame(page);
+  const untouched = await savedWeights(page);
+  await startAiPlaying(page);
+  await chooseSpeed(page, 16);
+
+  await waitForRuns(page, 5, 60_000);
+  const afterFixedRuns = await savedWeights(page);
+  await page.click('label:has([data-ref=learning])');
+  await expect(page.locator('[data-ref=learningNote]')).toHaveText('「線上學習」開著時，成績不能拿來和別人比。');
+  const runs = await readNumber(page, 'runs');
+  await waitForRuns(page, runs + 5, 60_000);
+  const afterLearningRuns = await savedWeights(page);
+
+  expect(afterFixedRuns).toBe(untouched);
+  expect(afterLearningRuns).not.toBe(untouched);
 });

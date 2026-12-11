@@ -63,7 +63,6 @@
                                 <input type="radio" name="mode" value="ai">
                                 <span class="step__title">請 AI 玩看看</span>
                             </label>
-                            <label class="toggle"><input type="checkbox" data-ref="learning" checked><span>邊玩邊學</span></label>
                             <p class="step__note">使用中：<span data-ref="modelKind"></span></p>
                         </li>
                     </ol>
@@ -110,8 +109,10 @@
                             <label><input type="radio" name="speed" value="16"><span>16×</span></label>
                         </fieldset>
                         <label class="toggle"><input type="checkbox" data-ref="autoSave" checked><span>自動存檔</span></label>
+                        <label class="toggle"><input type="checkbox" data-ref="learning"><span>線上學習</span></label>
                     </div>
                     <p class="settings__note">示範時自動用 1×；加速時自動靜音。</p>
+                    <p class="settings__note" data-ref="learningNote" hidden>「線上學習」開著時，成績不能拿來和別人比。</p>
                     <div class="settings__row settings__row--files">
                         <div class="button-group">
                             <button type="button" class="button" data-action="save">儲存</button>

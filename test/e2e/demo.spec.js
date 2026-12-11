@@ -42,7 +42,8 @@ test('the AI learns to play from a demonstration', async ({ page }) => {
   await expect(page.locator('#ai-panel')).toHaveAttribute('data-next-step', '3');
 
   await recordScores(page);
-  await page.click('label:has([data-ref=learning])');
+  // Learning while playing is off by default, so the score shows only what the demo taught.
+  await expect(page.locator('[data-ref=learning]')).not.toBeChecked();
   await chooseMode(page, 'ai');
   await chooseSpeed(page, 16);
   await page.evaluate(() => { if (Runner.instance_.crashed) Runner.instance_.restart(); });

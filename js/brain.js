@@ -6,7 +6,7 @@
 * The panel walks through three steps:
 *   1. "我來示範": a human plays and the moves are recorded.
 *   2. "用示範資料訓練": the recording is trained on in one go.
-*   3. "請 AI 玩看看": the network plays; with "邊玩邊學" on it also learns
+*   3. "請 AI 玩看看": the network plays; with "線上學習" (online learning) on it also learns
 *      from each crash (the original rule), which is all it has without a demo.
 * Each model remembers its input encoding (see js/ai/features.js): the crash
 * rule only works on raw inputs, demo training only on scaled inputs.
@@ -33,7 +33,9 @@ function startGame(runner)
 
     var state = {
         mode: 'demo',
-        isLearning: true,
+        // Off by default: the scores then show only what the demo taught,
+        // so different people's demos can be compared fairly.
+        isLearning: false,
         autoSave: true,
         isTraining: false,
         trainingProgress: 0,

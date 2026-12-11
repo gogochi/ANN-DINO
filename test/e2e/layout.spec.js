@@ -47,3 +47,17 @@ test('the steps come in the order demonstrate, train, let the AI play', async ({
 
   expect(titles).toEqual(['我來示範', '用示範資料訓練', '請 AI 玩看看']);
 });
+
+test('learning while playing sits next to autosave in the settings', async ({ page }) => {
+  await openGame(page);
+
+  const row = page.locator('.settings__row:has([data-ref=autoSave])');
+
+  await expect(row.locator('[data-ref=learning]')).toHaveCount(1);
+  await expect(page.locator('.step [data-ref=learning]')).toHaveCount(0);
+  const [autoSave, learning] = await Promise.all([
+    row.locator('label:has([data-ref=autoSave])').boundingBox(),
+    row.locator('label:has([data-ref=learning])').boundingBox(),
+  ]);
+  expect(Math.abs(autoSave.y - learning.y)).toBeLessThan(4);
+});
