@@ -1,0 +1,78 @@
+// @ts-check
+const { test, expect } = require('@playwright/test');
+const { openGame, startPlaying, chooseSpeed, readNumber, waitForRuns } = require('./helpers');
+
+test('starts with an empty scoreboard and a self-taught network', async ({ page }) => {
+  const errors = await openGame(page);
+
+  await expect(page.locator('[data-ref=best]')).toHaveText('0');
+  await expect(page.locator('[data-ref=runs]')).toHaveText('0');
+  await expect(page.locator('.chart-empty')).toHaveText('還沒有成績，開始玩就會出現');
+  await expect(page.locator('[data-ref=modelKind]')).toHaveText('自學型網路（原版輸入）');
+  await expect(page.locator('[data-ref=hint]')).toContainText('按空白鍵');
+  expect(errors).toEqual([]);
+});
+
+test('fast-forward runs many game steps per frame and 1x runs at normal speed', async ({ page }) => {
+  await openGame(page);
+  await startPlaying(page);
+
+  const measureSpeedup = () => page.evaluate(() => new Promise((resolve) => {
+    const runner = Runner.instance_;
+    const onStep = runner.hooks.onStep;
+    let gameTime = 0;
+    runner.hooks.onStep = (deltaTime) => { gameTime += deltaTime; onStep(deltaTime); };
+    const start = performance.now();
+    setTimeout(() => {
+      runner.hooks.onStep = onStep;
+      resolve(gameTime / (performance.now() - start));
+    }, 2000);
+  }));
+
+  await chooseSpeed(page, 16);
+  const fast = await measureSpeedup();
+  await chooseSpeed(page, 1);
+  const normal = await measureSpeedup();
+
+  expect(fast).toBeGreaterThan(8);
+  expect(normal).toBeGreaterThan(0.5);
+  expect(normal).toBeLessThan(1.5);
+});
+
+test('every AI run shows up in the scoreboard, the chart and the score list', async ({ page }) => {
+  const errors = await openGame(page);
+  await startPlaying(page);
+  await chooseSpeed(page, 16);
+
+  await waitForRuns(page, 5, 60_000);
+
+  const runs = await readNumber(page, 'runs');
+  const listed = (await page.locator('[data-ref=scoreList] li').allTextContents())
+    .map((text) => Number(text.replace(/[^\d]/g, '')));
+  expect(listed.length).toBeGreaterThanOrEqual(5);
+  expect(listed.length).toBeLessThanOrEqual(runs + 1);
+  expect(await page.locator('.chart-bar').count()).toBeGreaterThanOrEqual(5);
+  expect(await readNumber(page, 'best')).toBeGreaterThanOrEqual(Math.max(...listed.slice(0, 5)));
+  await expect(page.locator('.chart-reference-label')).toContainText('平均');
+  await expect(page.locator('.chart-label')).toContainText('最高');
+  expect(errors).toEqual([]);
+});
+
+test('the chart tooltip works with the mouse and the keyboard', async ({ page }) => {
+  await openGame(page);
+  await startPlaying(page);
+  await chooseSpeed(page, 16);
+  await waitForRuns(page, 3, 60_000);
+
+  const firstBar = page.locator('.chart-bar').first();
+  await firstBar.hover();
+  await expect(page.locator('[data-ref=tooltip]')).toBeVisible();
+  await expect(page.locator('[data-ref=tooltip]')).toContainText('第 1 局');
+
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-ref=tooltip]')).toBeHidden();
+
+  await page.locator('[data-ref=chart]').focus();
+  await page.keyboard.press('Home');
+  await expect(page.locator('[data-ref=tooltip]')).toContainText('第 1 局');
+});

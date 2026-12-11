@@ -1,0 +1,16 @@
+{
+  "name": "t-rex-ml-player",
+  "version": "1.1.0",
+  "private": true,
+  "description": "T-Rex game played by a neural network, with save/load, imitation learning, fast-forward and score tracking.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include=\"js/ai/**\" --test-coverage-lines=80 --test-coverage-branches=80 --test-coverage-functions=80 \"test/unit/*.test.js\"",
+    "test:e2e": "playwright test",
+    "test:all": "npm run test:coverage && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}
