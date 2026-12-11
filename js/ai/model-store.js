@@ -166,12 +166,13 @@
   }
 
   /**
-   * Wraps localStorage (or anything with the same three methods) so failures
-   * such as a full quota or blocked storage come back as results.
+   * One text slot in localStorage (or anything with the same three methods).
+   * Failures such as a full quota or blocked storage come back as results.
+   * Used for the model and for the demo recording.
    * @param {{getItem: Function, setItem: Function, removeItem: Function} | null} storage
    * @param {string} key
    */
-  function createModelStore(storage, key) {
+  function createTextStore(storage, key) {
     var unavailable = fail('這個瀏覽器不允許儲存資料');
 
     function guard(action) {
@@ -210,7 +211,7 @@
   return {
     serializeModel: serializeModel,
     parseModel: parseModel,
-    createModelStore: createModelStore,
+    createTextStore: createTextStore,
     MODEL_FORMAT: MODEL_FORMAT,
     MODEL_VERSION: MODEL_VERSION,
     MAX_MODEL_CHARS: MAX_MODEL_CHARS,

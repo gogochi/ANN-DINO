@@ -25,6 +25,7 @@ function startGame(runner)
     var AUTOSAVE_MIN_INTERVAL_MS = 5000;
     var DEMO_RENDER_INTERVAL_MS = 250;
     var STORAGE_KEY = 'trex-ai-model';
+    var DEMO_STORAGE_KEY = 'trex-ai-demo';
     var KEY = { JUMP: 38, DUCK: 40 };
     var INITIAL_PARAMS = [0, 0, 1];
 
@@ -39,7 +40,8 @@ function startGame(runner)
         encoding: AI.features.RAW_ENCODING,
         stats: AI.scoreStats.createStats(),
         recorder: AI.demoRecorder.createRecorder(),
-        lastSavedAt: null
+        lastSavedAt: null,
+        demoSaveNote: ''
     };
 
     // Game-loop bookkeeping, updated every step; not shown in the panel.
@@ -48,9 +50,12 @@ function startGame(runner)
     var lastParams = INITIAL_PARAMS;     // what the AI saw at its last jump or drop
     var lastRealParams = INITIAL_PARAMS; // what the AI saw at its last decision
     var lastAutoSaveAt = 0;
+    var lastDemoSaveAt = 0;
+    var savedSamples = state.recorder.samples; // sample lists are never mutated: same array = nothing new to save
     var demoRenderPending = false;
 
-    var store = AI.modelStore.createModelStore(safeLocalStorage(), STORAGE_KEY);
+    var store = AI.modelStore.createTextStore(safeLocalStorage(), STORAGE_KEY);
+    var demoStore = AI.modelStore.createTextStore(safeLocalStorage(), DEMO_STORAGE_KEY);
     var panel = AI.panel.createPanel(document.getElementById('ai-panel'), {
         onModeChange: setMode,
         onSpeedChange: setSpeed,
@@ -103,10 +108,15 @@ function startGame(runner)
             demoCounts: demoCounts,
             canTrain: AI.trainer.checkReadiness(demoCounts).ok,
             isDemoFull: state.recorder.isFull,
-            savedAtText: state.lastSavedAt
-                ? '上次儲存 ' + state.lastSavedAt.toLocaleTimeString('zh-TW', { hour12: false })
-                : '尚未儲存'
+            savedAtText: state.lastSavedAt ? '上次儲存 ' + clockTime(state.lastSavedAt) : '尚未儲存',
+            demoSavedText: state.autoSave
+                ? state.demoSaveNote
+                : '自動存檔已關閉，示範紀錄只保留到關閉頁面為止。'
         };
+    }
+
+    function clockTime(date) {
+        return date.toLocaleTimeString('zh-TW', { hour12: false });
     }
 
     // ---- Playing -----------------------------------------------------------
@@ -193,6 +203,7 @@ function startGame(runner)
         if (state.mode === 'demo') {
             update({ recorder: AI.demoRecorder.discardAfter(state.recorder, gameClock - DEMO_DISCARD_BEFORE_CRASH_MS) });
             panel.showMessage('示範這局 ' + score + ' 分。撞到前 1 秒的動作不列入示範。', 'info');
+            autoSaveDemoIfDue();
             return;
         }
         if (state.isLearning && !state.isTraining) {
@@ -220,7 +231,11 @@ function startGame(runner)
             params: null,
             isJumping: runner.tRex.jumping
         });
+        var wasDemo = state.mode === 'demo';
         update({ mode: mode, recorder: recorder });
+        if (wasDemo && mode !== 'demo' && state.autoSave) {
+            saveDemo();
+        }
         restartIfCrashed();
     }
 
@@ -294,6 +309,65 @@ function startGame(runner)
 
     // ---- Saving and loading ------------------------------------------------
 
+    function saveDemo()
+    {
+        if (state.recorder.samples === savedSamples) {
+            return;
+        }
+        var recorder = state.recorder;
+        var result = demoStore.save(AI.demoRecorder.serializeSamples(recorder));
+        if (result.ok) {
+            savedSamples = recorder.samples;
+            update({ demoSaveNote: '示範紀錄已自動存檔 ' + clockTime(new Date()) });
+            return;
+        }
+        update({ demoSaveNote: '示範紀錄無法存檔：' + result.error });
+    }
+
+    function autoSaveDemoIfDue()
+    {
+        var now = Date.now();
+        if (!state.autoSave || now - lastDemoSaveAt < AUTOSAVE_MIN_INTERVAL_MS) {
+            return;
+        }
+        lastDemoSaveAt = now;
+        saveDemo();
+    }
+
+    function clearDemo()
+    {
+        var cleared = demoStore.clear();
+        var recorder = AI.demoRecorder.clearSamples(state.recorder);
+        savedSamples = recorder.samples;
+        update({ recorder: recorder, evaluation: null, demoSaveNote: '' });
+        panel.showMessage(cleared.ok ? '已清除示範資料。' : '已清除示範資料，但刪除存檔失敗：' + cleared.error,
+            cleared.ok ? 'info' : 'warning');
+    }
+
+    function restoreDemo()
+    {
+        var saved = demoStore.load();
+        if (!saved.ok) {
+            if (!saved.empty) {
+                update({ demoSaveNote: '讀不到上次的示範紀錄：' + saved.error });
+            }
+            return;
+        }
+        var parsed = AI.demoRecorder.parseSamples(saved.text, { maxSamples: state.recorder.maxSamples });
+        if (!parsed.ok) {
+            update({ demoSaveNote: '讀不到上次的示範紀錄：' + parsed.error });
+            return;
+        }
+        var recorder = AI.demoRecorder.restoreRecorder(parsed.samples, { maxSamples: state.recorder.maxSamples });
+        savedSamples = recorder.samples;
+        update({
+            recorder: recorder,
+            demoSaveNote: parsed.skipped > 0
+                ? '已載入上次的示範紀錄（略過 ' + parsed.skipped + ' 筆損壞的資料）'
+                : '已載入上次的示範紀錄'
+        });
+    }
+
     function currentModelText()
     {
         return AI.modelStore.serializeModel({
@@ -336,8 +410,19 @@ function startGame(runner)
             Array.prototype.every.call(output, Number.isFinite);
     }
 
-    /** @returns {boolean} whether the model was loaded */
-    function applyModelText(text, successMessage)
+    function parseSavedAt(value)
+    {
+        var date = typeof value === 'string' ? new Date(value) : null;
+        return date && Number.isFinite(date.getTime()) ? date : null;
+    }
+
+    /**
+     * @param {string} text model file contents
+     * @param {string} successMessage
+     * @param {boolean} isFromStorage loaded from this browser's save, so it is already saved
+     * @returns {boolean} whether the model was loaded
+     */
+    function applyModelText(text, successMessage, isFromStorage)
     {
         var parsed = AI.modelStore.parseModel(text, {
             inputEncodings: AI.features.ENCODINGS,
@@ -361,7 +446,12 @@ function startGame(runner)
         }
         var stats = AI.scoreStats.restoreStats(parsed.model.stats);
         forgetLastMoves();
-        update({ network: network, encoding: parsed.model.inputEncoding, stats: stats });
+        update({
+            network: network,
+            encoding: parsed.model.inputEncoding,
+            stats: stats,
+            lastSavedAt: isFromStorage ? parseSavedAt(parsed.model.savedAt) : state.lastSavedAt
+        });
         panel.showMessage(successMessage + '（' + stats.runs + ' 局，最高 ' + stats.best + ' 分）', 'success');
         return true;
     }
@@ -387,7 +477,7 @@ function startGame(runner)
             return;
         }
         file.text().then(function (text) {
-            if (applyModelText(text, '已匯入 ' + file.name) && state.autoSave) {
+            if (applyModelText(text, '已匯入 ' + file.name, false) && state.autoSave) {
                 saveModel(false);
             }
         }).catch(function (err) {
@@ -415,10 +505,7 @@ function startGame(runner)
     {
         var actions = {
             train: trainFromDemo,
-            clearDemo: function () {
-                update({ recorder: AI.demoRecorder.clearSamples(state.recorder), evaluation: null });
-                panel.showMessage('已清除示範資料。', 'info');
-            },
+            clearDemo: clearDemo,
             save: function () { saveModel(true); },
             exportModel: exportModel,
             reset: resetModel
@@ -441,15 +528,17 @@ function startGame(runner)
     window.addEventListener('pagehide', function () {
         if (state.autoSave) {
             store.save(currentModelText());
+            saveDemo();
         }
     });
 
     runner.setHooks({ onStep: onStep, onCrash: onCrash });
     panel.render(viewModel());
+    restoreDemo();
 
     var saved = store.load();
     if (saved.ok) {
-        applyModelText(saved.text, '已載入上次儲存的模型');
+        applyModelText(saved.text, '已載入上次儲存的模型', true);
     } else if (!saved.empty) {
         panel.showMessage('讀不到上次的存檔：' + saved.error, 'warning');
     }

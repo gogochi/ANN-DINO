@@ -25,6 +25,7 @@ test('a saved model comes back after reloading the page', async ({ page }) => {
   await page.reload();
   await page.waitForFunction(() => Boolean(Runner.instance_ && Runner.instance_.tRex));
   await expect(page.locator('[data-ref=status]')).toContainText('已載入上次儲存的模型');
+  await expect(page.locator('[data-ref=savedAt]')).toContainText('上次儲存');
   expect(await readNumber(page, 'runs')).toBe(runs);
 });
 

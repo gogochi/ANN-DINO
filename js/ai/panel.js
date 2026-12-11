@@ -116,6 +116,7 @@
       refs.demoJumps.textContent = format(view.demoCounts.jump);
       refs.demoStays.textContent = format(view.demoCounts.stay);
       refs.demoFull.hidden = !view.isDemoFull;
+      refs.demoSaved.textContent = view.demoSavedText;
       refs.train.disabled = view.isTraining;
       refs.demoReplaceNote.hidden = !view.replacesNetworkOnTrain;
       // Only ask to confirm the swap when training will actually start.

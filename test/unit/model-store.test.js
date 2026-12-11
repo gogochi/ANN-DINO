@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {
   serializeModel,
   parseModel,
-  createModelStore,
+  createTextStore,
   MODEL_FORMAT,
   MODEL_VERSION,
   MAX_MODEL_CHARS,
@@ -155,18 +155,18 @@ test('rejects input that is not text', () => {
 });
 
 test('saves to and loads from storage', () => {
-  const store = createModelStore(memoryStorage(), 'k');
+  const store = createTextStore(memoryStorage(), 'k');
 
   assert.deepEqual(store.save('hello'), { ok: true });
   assert.deepEqual(store.load(), { ok: true, text: 'hello' });
 });
 
 test('reports an empty store when nothing has been saved', () => {
-  assert.deepEqual(createModelStore(memoryStorage(), 'k').load(), { ok: false, empty: true });
+  assert.deepEqual(createTextStore(memoryStorage(), 'k').load(), { ok: false, empty: true });
 });
 
 test('clears what was saved', () => {
-  const store = createModelStore(memoryStorage(), 'k');
+  const store = createTextStore(memoryStorage(), 'k');
   store.save('hello');
 
   assert.deepEqual(store.clear(), { ok: true });
@@ -179,7 +179,7 @@ test('turns storage failures into error results instead of throwing', () => {
     setItem: () => { throw new Error('QuotaExceededError'); },
     removeItem: () => { throw new Error('denied'); },
   };
-  const store = createModelStore(broken, 'k');
+  const store = createTextStore(broken, 'k');
 
   assert.equal(store.save('x').ok, false);
   assert.match(store.save('x').error, /QuotaExceededError/);
@@ -188,7 +188,7 @@ test('turns storage failures into error results instead of throwing', () => {
 });
 
 test('works without storage at all, for browsers that block it', () => {
-  const store = createModelStore(null, 'k');
+  const store = createTextStore(null, 'k');
 
   assert.equal(store.save('x').ok, false);
   assert.equal(store.load().ok, false);
