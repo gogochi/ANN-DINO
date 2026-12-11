@@ -71,11 +71,10 @@ test('training waits until there are enough demonstrated jumps', async ({ page }
 test('switching to demo mode in mid-air does not record a jump the player never made', async ({ page }) => {
   await openGame(page);
   await startAiPlaying(page);
-  await page.waitForFunction(
-    () => Runner.instance_.runningTime > Runner.instance_.config.CLEAR_TIME && Runner.instance_.tRex.jumping,
-    null,
-    { timeout: 60_000, polling: 'raf' },
-  );
+  await page.waitForFunction(() => Runner.instance_.runningTime > Runner.instance_.config.CLEAR_TIME);
+  // Jump ourselves: an untrained network with learning off may never jump.
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(() => Runner.instance_.tRex.jumping, null, { polling: 'raf' });
 
   await chooseMode(page, 'demo');
   await page.waitForTimeout(500);
