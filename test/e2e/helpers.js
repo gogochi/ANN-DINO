@@ -29,6 +29,15 @@ async function startPlaying(page) {
   await page.waitForFunction(() => Runner.instance_.activated);
 }
 
+/**
+ * Step 3 of the flow: the AI plays.
+ * @param {import('@playwright/test').Page} page
+ */
+async function startAiPlaying(page) {
+  await chooseMode(page, 'ai');
+  await startPlaying(page);
+}
+
 /** @param {import('@playwright/test').Page} page @param {number} scale */
 async function chooseSpeed(page, scale) {
   await page.click(`label:has(input[name=speed][value="${scale}"])`);
@@ -119,6 +128,7 @@ module.exports = {
   GAME_URL,
   openGame,
   startPlaying,
+  startAiPlaying,
   chooseSpeed,
   chooseMode,
   readNumber,

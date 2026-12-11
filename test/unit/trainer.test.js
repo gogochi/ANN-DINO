@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   checkReadiness,
+  suggestNextStep,
   buildTrainingSet,
   shuffle,
   trainEpoch,
@@ -183,4 +184,16 @@ test('learns from a scripted demo well enough to time most jumps', async () => {
   await trainAsync(network, set, { epochs: 30, rate: 0.03, rng, schedule: immediately });
 
   assert.ok(policyHitRate(network, toNetworkInput, createRng(99), 200) >= 0.8);
+});
+
+test('suggests demonstrating first, then training, then letting the AI play', () => {
+  const enough = { jump: MIN_JUMP_SAMPLES, stay: MIN_STAY_SAMPLES };
+
+  assert.equal(suggestNextStep({ jump: 0, stay: 0 }, false), 1);
+  assert.equal(suggestNextStep(enough, false), 2);
+  assert.equal(suggestNextStep(enough, true), 3);
+});
+
+test('a network already trained on a demo goes straight to letting the AI play', () => {
+  assert.equal(suggestNextStep({ jump: 0, stay: 0 }, true), 3);
 });

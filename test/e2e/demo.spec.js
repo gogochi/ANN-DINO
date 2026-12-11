@@ -3,6 +3,7 @@ const { test, expect } = require('@playwright/test');
 const {
   openGame,
   startPlaying,
+  startAiPlaying,
   chooseSpeed,
   chooseMode,
   readNumber,
@@ -25,6 +26,7 @@ test('the AI learns to play from a demonstration', async ({ page }) => {
 
   await expect.poll(() => readNumber(page, 'demoJumps'), { timeout: 120_000 }).toBeGreaterThanOrEqual(60);
   await page.evaluate(() => { window.__playerActive = false; });
+  await expect(page.locator('#ai-panel')).toHaveAttribute('data-next-step', '2');
   await expect(page.locator('[data-ref=demoReplaceNote]')).toBeVisible();
 
   const train = page.locator('[data-ref=train]');
@@ -33,10 +35,11 @@ test('the AI learns to play from a demonstration', async ({ page }) => {
   await train.click();
   // The new network only replaces the old one once training has finished.
   expect(await page.locator('[data-ref=modelKind]').textContent()).toBe('自學型網路（原版輸入）');
-  await expect(page.locator('[data-ref=status]')).toHaveText('訓練完成。切到「AI 自己學」看它怎麼玩。', { timeout: 120_000 });
+  await expect(page.locator('[data-ref=status]')).toHaveText('訓練完成。按 ③「請 AI 玩看看」看它能拿幾分。', { timeout: 120_000 });
   await expect(page.locator('[data-ref=modelKind]')).toHaveText('示範訓練的網路（縮放輸入）');
   await expect(page.locator('[data-ref=accuracy]')).toContainText('跳躍判斷');
   await expect(page.locator('[data-ref=demoReplaceNote]')).toBeHidden();
+  await expect(page.locator('#ai-panel')).toHaveAttribute('data-next-step', '3');
 
   await recordScores(page);
   await page.click('label:has([data-ref=learning])');
@@ -66,7 +69,7 @@ test('training waits until there are enough demonstrated jumps', async ({ page }
 
 test('switching to demo mode in mid-air does not record a jump the player never made', async ({ page }) => {
   await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
   await page.waitForFunction(
     () => Runner.instance_.runningTime > Runner.instance_.config.CLEAR_TIME && Runner.instance_.tRex.jumping,
     null,

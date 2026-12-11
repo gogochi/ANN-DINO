@@ -3,9 +3,11 @@
 * @Date:   2016-04-12 22:24:38
 *
 * Controller: connects the network, the game and the training panel.
-* Two ways to learn:
-*   - "AI 自己學": the network plays and learns from each crash (original rule).
-*   - "我來示範": a human plays, moves are recorded, then trained on in one go.
+* The panel walks through three steps:
+*   1. "我來示範": a human plays and the moves are recorded.
+*   2. "用示範資料訓練": the recording is trained on in one go.
+*   3. "請 AI 玩看看": the network plays; with "邊玩邊學" on it also learns
+*      from each crash (the original rule), which is all it has without a demo.
 * Each model remembers its input encoding (see js/ai/features.js): the crash
 * rule only works on raw inputs, demo training only on scaled inputs.
 */
@@ -30,7 +32,7 @@ function startGame(runner)
     var INITIAL_PARAMS = [0, 0, 1];
 
     var state = {
-        mode: 'ai',
+        mode: 'demo',
         isLearning: true,
         autoSave: true,
         isTraining: false,
@@ -93,6 +95,8 @@ function startGame(runner)
 
     function viewModel() {
         var demoCounts = AI.demoRecorder.countSamples(state.recorder);
+        var readiness = AI.trainer.checkReadiness(demoCounts);
+        var isTrainedOnDemo = state.encoding === AI.features.SCALED_ENCODING;
         return {
             mode: state.mode,
             timeScale: runner.timeScale,
@@ -102,11 +106,14 @@ function startGame(runner)
             trainingProgress: state.trainingProgress,
             evaluation: state.evaluation,
             encoding: state.encoding,
-            replacesNetworkOnTrain: state.encoding !== AI.features.SCALED_ENCODING,
+            replacesNetworkOnTrain: !isTrainedOnDemo,
+            isTrainedOnDemo: isTrainedOnDemo,
+            nextStep: AI.trainer.suggestNextStep(demoCounts, isTrainedOnDemo),
+            readiness: readiness,
             stats: state.stats,
             average: AI.scoreStats.averageRecent(state.stats, AI.scoreChart.AVERAGE_WINDOW),
             demoCounts: demoCounts,
-            canTrain: AI.trainer.checkReadiness(demoCounts).ok,
+            canTrain: readiness.ok,
             isDemoFull: state.recorder.isFull,
             savedAtText: state.lastSavedAt ? '上次儲存 ' + clockTime(state.lastSavedAt) : '尚未儲存',
             demoSavedText: state.autoSave
@@ -232,6 +239,10 @@ function startGame(runner)
             isJumping: runner.tRex.jumping
         });
         var wasDemo = state.mode === 'demo';
+        // People cannot react fast enough to demonstrate at fast-forward.
+        if (mode === 'demo' && runner.timeScale !== 1) {
+            runner.setTimeScale(1);
+        }
         update({ mode: mode, recorder: recorder });
         if (wasDemo && mode !== 'demo' && state.autoSave) {
             saveDemo();
@@ -301,7 +312,7 @@ function startGame(runner)
             isTraining: false,
             evaluation: evaluation
         });
-        panel.showMessage('訓練完成。切到「AI 自己學」看它怎麼玩。', 'success');
+        panel.showMessage('訓練完成。按 ③「請 AI 玩看看」看它能拿幾分。', 'success');
         if (state.autoSave) {
             saveModel(false);
         }

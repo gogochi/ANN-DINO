@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const {
   openGame,
-  startPlaying,
+  startAiPlaying,
   chooseSpeed,
   readNumber,
   waitForRuns,
@@ -12,7 +12,7 @@ const {
 
 test('a saved model comes back after reloading the page', async ({ page }) => {
   await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
   await chooseSpeed(page, 16);
   await waitForRuns(page, 3, 60_000);
   await stopAfterThisRun(page);
@@ -31,7 +31,7 @@ test('a saved model comes back after reloading the page', async ({ page }) => {
 
 test('an exported file can be imported again after a reset', async ({ page }, testInfo) => {
   await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
   await chooseSpeed(page, 16);
   await waitForRuns(page, 3, 60_000);
   await stopAfterThisRun(page);

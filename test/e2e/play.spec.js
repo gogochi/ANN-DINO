@@ -1,10 +1,14 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
-const { openGame, startPlaying, chooseSpeed, readNumber, waitForRuns } = require('./helpers');
+const { openGame, startAiPlaying, chooseSpeed, chooseMode, readNumber, waitForRuns } = require('./helpers');
 
-test('starts with an empty scoreboard and a self-taught network', async ({ page }) => {
+test('starts at step 1, demonstrating, with an empty scoreboard', async ({ page }) => {
   const errors = await openGame(page);
 
+  await expect(page.locator('input[name=mode][value=demo]')).toBeChecked();
+  await expect(page.locator('.rec-badge')).toBeVisible();
+  await expect(page.locator('#ai-panel')).toHaveAttribute('data-next-step', '1');
+  await expect(page.locator('[data-ref=trainReadiness]')).toHaveText('至少要示範 10 次跳躍，目前 0 次');
   await expect(page.locator('[data-ref=best]')).toHaveText('0');
   await expect(page.locator('[data-ref=runs]')).toHaveText('0');
   await expect(page.locator('.chart-empty')).toHaveText('還沒有成績，開始玩就會出現');
@@ -15,7 +19,7 @@ test('starts with an empty scoreboard and a self-taught network', async ({ page 
 
 test('fast-forward runs many game steps per frame and 1x runs at normal speed', async ({ page }) => {
   await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
 
   const measureSpeedup = () => page.evaluate(() => new Promise((resolve) => {
     const runner = Runner.instance_;
@@ -41,7 +45,7 @@ test('fast-forward runs many game steps per frame and 1x runs at normal speed', 
 
 test('every AI run shows up in the scoreboard, the chart and the score list', async ({ page }) => {
   const errors = await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
   await chooseSpeed(page, 16);
 
   await waitForRuns(page, 5, 60_000);
@@ -60,7 +64,7 @@ test('every AI run shows up in the scoreboard, the chart and the score list', as
 
 test('the chart tooltip works with the mouse and the keyboard', async ({ page }) => {
   await openGame(page);
-  await startPlaying(page);
+  await startAiPlaying(page);
   await chooseSpeed(page, 16);
   await waitForRuns(page, 3, 60_000);
 
@@ -75,4 +79,15 @@ test('the chart tooltip works with the mouse and the keyboard', async ({ page })
   await page.locator('[data-ref=chart]').focus();
   await page.keyboard.press('Home');
   await expect(page.locator('[data-ref=tooltip]')).toContainText('第 1 局');
+});
+
+test('choosing to demonstrate switches back to normal speed', async ({ page }) => {
+  await openGame(page);
+  await chooseMode(page, 'ai');
+  await chooseSpeed(page, 16);
+
+  await chooseMode(page, 'demo');
+
+  await expect(page.locator('input[name=speed][value="1"]')).toBeChecked();
+  expect(await page.evaluate(() => Runner.instance_.timeScale)).toBe(1);
 });

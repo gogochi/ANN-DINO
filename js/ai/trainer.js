@@ -33,6 +33,22 @@
     return { ok: true };
   }
 
+  var STEP = { DEMO: 1, TRAIN: 2, PLAY: 3 };
+
+  /**
+   * Which step of the panel's flow (1 demonstrate, 2 train, 3 let the AI
+   * play) to point the player at next.
+   * @param {{jump: number, stay: number}} counts demo sample counts
+   * @param {boolean} isTrainedOnDemo the current network came from demo training
+   * @returns {1 | 2 | 3}
+   */
+  function suggestNextStep(counts, isTrainedOnDemo) {
+    if (isTrainedOnDemo) {
+      return STEP.PLAY;
+    }
+    return checkReadiness(counts).ok ? STEP.TRAIN : STEP.DEMO;
+  }
+
   /**
    * Fisher-Yates on a copy.
    * @template T
@@ -160,6 +176,7 @@
 
   return {
     checkReadiness: checkReadiness,
+    suggestNextStep: suggestNextStep,
     shuffle: shuffle,
     buildTrainingSet: buildTrainingSet,
     trainEpoch: trainEpoch,

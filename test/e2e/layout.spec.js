@@ -26,3 +26,24 @@ test('the panel can be used with the keyboard alone', async ({ page }) => {
   await expect(page.locator('input[name=speed][value="8"]')).toBeChecked();
   expect(await page.evaluate(() => Runner.instance_.timeScale)).toBe(8);
 });
+
+test('the three steps sit side by side on a desktop and stack on a phone', async ({ page }) => {
+  await openGame(page);
+  const tops = () => page.locator('.step').evaluateAll((steps) => steps.map((s) => s.getBoundingClientRect().top));
+
+  const wide = await tops();
+  await page.setViewportSize({ width: 360, height: 900 });
+  const narrow = await tops();
+
+  expect(new Set(wide.map(Math.round)).size).toBe(1);
+  expect(narrow[0]).toBeLessThan(narrow[1]);
+  expect(narrow[1]).toBeLessThan(narrow[2]);
+});
+
+test('the steps come in the order demonstrate, train, let the AI play', async ({ page }) => {
+  await openGame(page);
+
+  const titles = await page.locator('.step__title').allTextContents();
+
+  expect(titles).toEqual(['我來示範', '用示範資料訓練', '請 AI 玩看看']);
+});

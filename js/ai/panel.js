@@ -13,9 +13,10 @@
     'normalized-v1': '示範訓練的網路（縮放輸入）',
   };
   var HINTS = {
-    ai: '按空白鍵或 ↑ 開始，之後交給 AI 自己玩、自己學。',
-    demo: '用空白鍵或 ↑ 跳；撞到後按空白鍵重來。建議用 1× 速度示範。',
+    demo: '① 示範中：按空白鍵或 ↑ 開始並跳躍，撞到後再按空白鍵重來。',
+    ai: '③ AI 玩中：按空白鍵開始，接著交給 AI。撞到會自動重來。',
   };
+  var STEP_ELEMENTS = ['demo', 'train', 'play'];
 
   function collectRefs(rootEl) {
     var refs = {};
@@ -35,6 +36,45 @@
 
   function formatAccuracy(value) {
     return value === null ? '–' : Math.round(value * 100) + '%';
+  }
+
+  /** The step the player is in right now: 1 demonstrating, 2 training, 3 AI playing. */
+  function currentStep(view) {
+    if (view.isTraining) {
+      return 2;
+    }
+    return view.mode === 'demo' ? 1 : 3;
+  }
+
+  function readinessText(view) {
+    if (view.isTraining) {
+      return '訓練中……完成後才會換上新的網路。';
+    }
+    if (!view.readiness.ok) {
+      return view.readiness.reason;
+    }
+    return view.isTrainedOnDemo ? '已用示範訓練過。示範更多之後可以再訓練。' : '示範資料夠了，可以訓練。';
+  }
+
+  /**
+   * Marks each step as the current one, the suggested next one, or neither.
+   * @param {HTMLElement} rootEl
+   * @param {object} view
+   */
+  function renderSteps(rootEl, view) {
+    var current = currentStep(view);
+    rootEl.dataset.nextStep = String(view.nextStep);
+    STEP_ELEMENTS.forEach(function (name, index) {
+      var step = rootEl.querySelector('.step--' + name);
+      var number = index + 1;
+      if (number === current) {
+        step.dataset.state = 'current';
+      } else if (number === view.nextStep) {
+        step.dataset.state = 'next';
+      } else {
+        delete step.dataset.state;
+      }
+    });
   }
 
   /**
@@ -118,7 +158,9 @@
       refs.demoFull.hidden = !view.isDemoFull;
       refs.demoSaved.textContent = view.demoSavedText;
       refs.train.disabled = view.isTraining;
-      refs.demoReplaceNote.hidden = !view.replacesNetworkOnTrain;
+      // Only worth saying once training is possible.
+      refs.demoReplaceNote.hidden = !(view.replacesNetworkOnTrain && view.canTrain);
+      refs.trainReadiness.textContent = readinessText(view);
       // Only ask to confirm the swap when training will actually start.
       if (view.replacesNetworkOnTrain && view.canTrain) {
         refs.train.dataset.confirm = TRAIN_CONFIRM_LABEL;
@@ -141,6 +183,7 @@
       render: function (view) {
         rootEl.dataset.mode = view.mode;
         refs.hint.textContent = HINTS[view.mode];
+        renderSteps(rootEl, view);
         refs.best.textContent = format(view.stats.best);
         refs.runs.textContent = format(view.stats.runs);
         refs.last.textContent = view.stats.last === null ? '–' : format(view.stats.last);
